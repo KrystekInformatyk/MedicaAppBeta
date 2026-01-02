@@ -9,8 +9,18 @@ import hashlib
 import base64
 import secrets
 import re
+import logging
 
-DB_PATH = "emar.db"
+from config import DB_PATH, LOG_PATH, ensure_paths
+
+ensure_paths()
+logging.basicConfig(
+    filename=LOG_PATH,
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s - %(message)s",
+)
+LOGGER = logging.getLogger("MedicaApp")
+LOGGER.info("Uruchomienie MedicaApp; baza danych: %s", DB_PATH)
 
 DEFAULT_SLOTS = {"RANO": "08:00", "POŁUDNIE": "13:00", "WIECZÓR": "19:00", "NOC": "23:00"}
 
@@ -64,10 +74,14 @@ def _verify_password(password: str, pw_hash_b64: str, salt_b64: str) -> bool:
 
 ROLE_LABEL = {"ADMIN": "Administrator", "LEKARZ": "Lekarz", "PIELĘGNIARKA": "Pielęgniarka"}
 def connect():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    try:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+    except sqlite3.Error as exc:
+        LOGGER.exception("Błąd połączenia z bazą danych %s", DB_PATH)
+        raise
 
 def db_one(q, p=()):
     with connect() as conn:
